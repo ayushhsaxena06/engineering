@@ -79,6 +79,12 @@ public class Program
 
                 break;
 
+            case Category.Conjured:
+                // "Conjured" items degrade twice as fast as normal items.
+                item.SellIn--;
+                Decrease(item, item.SellIn < 0 ? 4 : 2);
+                break;
+
             default: // Category.Normal
                 item.SellIn--;
                 Decrease(item, item.SellIn < 0 ? 2 : 1);
@@ -91,6 +97,7 @@ public class Program
         "Aged Brie" => Category.AgedBrie,
         "Backstage passes to a TAFKAL80ETC concert" => Category.BackstagePass,
         "Sulfuras, Hand of Ragnaros" => Category.Legendary,
+        _ when name.Contains("Conjured") => Category.Conjured,
         _ => Category.Normal,
     };
 
@@ -116,6 +123,7 @@ public class Program
         AgedBrie,
         BackstagePass,
         Legendary,
+        Conjured,
     }
 }
 

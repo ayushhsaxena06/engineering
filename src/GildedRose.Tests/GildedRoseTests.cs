@@ -8,9 +8,8 @@ namespace GildedRose.Tests;
 /// Characterization tests: they pin the behaviour of <see cref="Program.UpdateQuality"/> as it
 /// stands today so the Phase 3 refactor can be verified as behaviour-preserving.
 ///
-/// NOTE: the "Conjured" rows here assert the CURRENT (legacy) behaviour, in which a Conjured item
-/// is treated as an ordinary item. Phase 4 introduces the real Conjured rule and updates
-/// <see cref="ConjuredItemsTests"/> accordingly.
+/// The "Conjured" rule now lives in <see cref="ConjuredItemsTests"/>; the sample-inventory
+/// snapshot below reflects it (item 6 degrades twice as fast).
 /// </summary>
 public class GildedRoseTests
 {
@@ -110,7 +109,7 @@ public class GildedRoseTests
         app.UpdateQuality();
         app.UpdateQuality();
 
-        Assert.Equal(new[] { (8, 18), (0, 2), (3, 5), (0, 80), (13, 22), (1, 4) },
+        Assert.Equal(new[] { (8, 18), (0, 2), (3, 5), (0, 80), (13, 22), (1, 2) },
             Snapshot(app.Items));
     }
 
@@ -127,13 +126,11 @@ public class GildedRoseTests
 }
 
 /// <summary>
-/// Phase 2: asserts the CURRENT behaviour — a Conjured item is treated exactly like a normal item.
-/// Phase 4 replaces these expectations with the real "degrades twice as fast" rule.
+/// Phase 4: the new feature — "Conjured" items degrade in Quality twice as fast as normal items
+/// (so -2/day before the sell-by date and -4/day after), never dropping below 0.
 /// </summary>
 public class ConjuredItemsTests
 {
-    private const string ConjuredCake = "Conjured Mana Cake";
-
     private static Item Age(string name, int sellIn, int quality, int days)
     {
         var item = new Item { Name = name, SellIn = sellIn, Quality = quality };
@@ -147,13 +144,24 @@ public class ConjuredItemsTests
     }
 
     [Theory]
-    [InlineData(3, 6, 1, 2, 5)]      // legacy: behaves as a normal item (-1/day)
-    [InlineData(0, 6, 1, -1, 4)]     // legacy: -2/day after sell-by (normal rule)
-    [InlineData(3, 6, 4, -1, 1)]
-    public void Conjured_currently_behaves_like_a_normal_item(int sellIn, int quality, int days, int expSellIn, int expQuality)
+    [InlineData("Conjured Mana Cake", 3, 6, 1, 2, 4)]   // -2/day before sell-by
+    [InlineData("Conjured Mana Cake", 0, 6, 1, -1, 2)]  // -4/day after sell-by
+    [InlineData("Conjured Mana Cake", 3, 10, 4, -1, 0)] // 10 -> 8 -> 6 -> 4 -> 0 (last day is post sell-by)
+    [InlineData("Conjured Widget", 5, 20, 1, 4, 18)]    // rule keys off the word "Conjured", not the exact name
+    public void Conjured_items_degrade_twice_as_fast(string name, int sellIn, int quality, int days, int expSellIn, int expQuality)
     {
-        var item = Age(ConjuredCake, sellIn, quality, days);
+        var item = Age(name, sellIn, quality, days);
         Assert.Equal(expSellIn, item.SellIn);
         Assert.Equal(expQuality, item.Quality);
+    }
+
+    [Theory]
+    [InlineData(0, 1, 1)]   // one day post sell-by would remove 4 -> clamped to 0
+    [InlineData(2, 3, 1)]
+    [InlineData(0, 0, 5)]
+    public void Conjured_quality_never_goes_negative(int sellIn, int quality, int days)
+    {
+        var item = Age("Conjured Mana Cake", sellIn, quality, days);
+        Assert.True(item.Quality >= 0);
     }
 }
