@@ -34,80 +34,88 @@ public class Program
         System.Console.ReadKey();
     }
 
+    private const int MinQuality = 0;
+    private const int MaxQuality = 50;
+
     public void UpdateQuality()
     {
-        for (var i = 0; i < Items.Count; i++)
+        foreach (var item in Items)
         {
-            if (Items[i].Name != "Aged Brie" && Items[i].Name != "Backstage passes to a TAFKAL80ETC concert")
-            {
-                if (Items[i].Quality > 0)
+            UpdateItem(item);
+        }
+    }
+
+    private static void UpdateItem(Item item)
+    {
+        switch (Categorize(item.Name))
+        {
+            case Category.Legendary:
+                // "Sulfuras" never has to be sold and never changes.
+                return;
+
+            case Category.AgedBrie:
+                item.SellIn--;
+                Increase(item, item.SellIn < 0 ? 2 : 1);
+                break;
+
+            case Category.BackstagePass:
+                item.SellIn--;
+                if (item.SellIn < 0)
                 {
-                    if (Items[i].Name != "Sulfuras, Hand of Ragnaros")
-                    {
-                        Items[i].Quality = Items[i].Quality - 1;
-                    }
+                    item.Quality = MinQuality; // worthless once the concert has passed
                 }
-            }
-            else
-            {
-                if (Items[i].Quality < 50)
+                else if (item.SellIn < 5)
                 {
-                    Items[i].Quality = Items[i].Quality + 1;
-
-                    if (Items[i].Name == "Backstage passes to a TAFKAL80ETC concert")
-                    {
-                        if (Items[i].SellIn < 11)
-                        {
-                            if (Items[i].Quality < 50)
-                            {
-                                Items[i].Quality = Items[i].Quality + 1;
-                            }
-                        }
-
-                        if (Items[i].SellIn < 6)
-                        {
-                            if (Items[i].Quality < 50)
-                            {
-                                Items[i].Quality = Items[i].Quality + 1;
-                            }
-                        }
-                    }
+                    Increase(item, 3);
                 }
-            }
-
-            if (Items[i].Name != "Sulfuras, Hand of Ragnaros")
-            {
-                Items[i].SellIn = Items[i].SellIn - 1;
-            }
-
-            if (Items[i].SellIn < 0)
-            {
-                if (Items[i].Name != "Aged Brie")
+                else if (item.SellIn < 10)
                 {
-                    if (Items[i].Name != "Backstage passes to a TAFKAL80ETC concert")
-                    {
-                        if (Items[i].Quality > 0)
-                        {
-                            if (Items[i].Name != "Sulfuras, Hand of Ragnaros")
-                            {
-                                Items[i].Quality = Items[i].Quality - 1;
-                            }
-                        }
-                    }
-                    else
-                    {
-                        Items[i].Quality = Items[i].Quality - Items[i].Quality;
-                    }
+                    Increase(item, 2);
                 }
                 else
                 {
-                    if (Items[i].Quality < 50)
-                    {
-                        Items[i].Quality = Items[i].Quality + 1;
-                    }
+                    Increase(item, 1);
                 }
-            }
+
+                break;
+
+            default: // Category.Normal
+                item.SellIn--;
+                Decrease(item, item.SellIn < 0 ? 2 : 1);
+                break;
         }
+    }
+
+    private static Category Categorize(string name) => name switch
+    {
+        "Aged Brie" => Category.AgedBrie,
+        "Backstage passes to a TAFKAL80ETC concert" => Category.BackstagePass,
+        "Sulfuras, Hand of Ragnaros" => Category.Legendary,
+        _ => Category.Normal,
+    };
+
+    private static void Increase(Item item, int amount)
+    {
+        if (item.Quality < MaxQuality)
+        {
+            item.Quality = System.Math.Min(MaxQuality, item.Quality + amount);
+        }
+    }
+
+    private static void Decrease(Item item, int amount)
+    {
+        if (item.Quality > MinQuality)
+        {
+            item.Quality = System.Math.Max(MinQuality, item.Quality - amount);
+        }
+    }
+
+    private enum Category
+    {
+        Normal,
+        AgedBrie,
+        BackstagePass,
+        Legendary,
     }
 }
 
